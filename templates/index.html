@@ -59,10 +59,24 @@
                     <button onclick="addEvent()" id="btnAddPlan" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 py-2.5 rounded-xl font-medium text-sm"></button>
                 </div>
 
-                <!-- Домашка -->
+                <!-- Домашка: сегодня + шторка на следующие дни -->
                 <div class="bg-slate-900/90 p-5 rounded-2xl border border-slate-800">
                     <h2 id="lblHomework" class="font-semibold mb-3 text-emerald-400 text-sm uppercase tracking-wider"></h2>
-                    <div id="tasksList" class="space-y-2.5 text-sm mb-4"></div>
+                    
+                    <!-- Задачи на сегодня -->
+                    <div id="todayTasksList" class="space-y-2.5 text-sm mb-3"></div>
+
+                    <!-- Шторка для задач не на сегодня -->
+                    <div id="laterDrawerWrap" class="hidden mb-4">
+                        <button type="button" onclick="toggleDrawer()"
+                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800 text-xs text-slate-300 font-medium transition">
+                            <span id="drawerTitle"></span>
+                            <span id="drawerArrow" class="text-slate-400 transition-transform duration-200">▼</span>
+                        </button>
+                        <div id="laterTasksList" class="hidden space-y-2 mt-2 pt-2 border-t border-slate-800/70"></div>
+                    </div>
+
+                    <!-- Форма добавления своей задачи -->
                     <div class="pt-3 border-t border-slate-800">
                         <input id="taskTitle" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm mb-2">
                         <div class="flex gap-2 mb-2">
@@ -92,7 +106,6 @@
                         <button onclick="refreshPlan()" id="btnRefresh" class="text-xs bg-slate-800 px-3 py-2 rounded-xl hover:bg-slate-700 border border-slate-700"></button>
                     </div>
                 </div>
-                <div id="overflowAlert" class="hidden bg-amber-950/60 border border-amber-700/70 text-amber-200 p-3.5 rounded-xl text-xs leading-relaxed mb-4"></div>
                 <div id="timeline" class="space-y-3"></div>
             </div>
         </div>
@@ -150,7 +163,8 @@
                 modeWeekly: "По дням недели",
                 weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
                 btnAddPlan: "Добавить в расписание",
-                lblHomework: "Все задания (на 3 дня + долги)",
+                lblHomework: "Домашка на сегодня",
+                drawerLabel: "На следующие дни / не на сегодня",
                 taskPlaceholder: "Своя домашка или СОР/СОЧ",
                 lblTaskDur: "Минут на ДЗ",
                 lblTaskTime: "Своё время (необяз.)",
@@ -161,13 +175,12 @@
                 minsUnit: "мин",
                 btnRefresh: "Обновить",
                 emptyTimeline: "На сегодня пусто. Нажми «Настройки / Шаблон уроков» сверху или добавь планы слева.",
-                noTasks: "Задач на ближайшие 3 дня нет",
+                noTodayTasks: "На сегодня задач нет — всё либо сделано, либо в шторке ниже",
                 fittedTag: "В плане на сегодня",
                 overdueTag: "Просрочено!",
                 summativeTag: "СУММАТИВКА — ПОДГОТОВЬСЯ!",
                 postponeBtn: "На завтра →",
                 postponedBadge: "Отложено на завтра",
-                overflowPrefix: "Не влезает в свободное время сегодня (оставлено на следующие дни): ",
                 typeEdu: "Урок (EduPage)",
                 typeHw: "Домашка",
                 typeSum: "Подготовка к СОР/СОЧ",
@@ -197,7 +210,8 @@
                 modeWeekly: "Апта күндері",
                 weekdays: ["Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жк"],
                 btnAddPlan: "Кестеге қосу",
-                lblHomework: "Барлық тапсырмалар (3 күн)",
+                lblHomework: "Бүгінгі үй жұмысы",
+                drawerLabel: "Келесі күндерге / бүгін емес",
                 taskPlaceholder: "Үй жұмысы немесе БЖБ/ТЖБ",
                 lblTaskDur: "Минут",
                 lblTaskTime: "Нақты уақыт (міндетті емес)",
@@ -208,13 +222,12 @@
                 minsUnit: "мин",
                 btnRefresh: "Жаңарту",
                 emptyTimeline: "Бүгінге бос. Жоғарыдағы «Баптаулар» батырмасын бас.",
-                noTasks: "Алдағы 3 күнге тапсырма жоқ",
+                noTodayTasks: "Бүгінге тапсырма жоқ — қалғаны төмендегі қалташада",
                 fittedTag: "Бүгінгі жоспарда",
                 overdueTag: "Мерзімі өткен!",
                 summativeTag: "БЖБ / ТЖБ — ДАЙЫНДАЛ!",
                 postponeBtn: "Ертеңге →",
                 postponedBadge: "Ертеңге шегерілді",
-                overflowPrefix: "Бүгінгі бос уақытқа сыймайды (келесі күндерге қалды): ",
                 typeEdu: "Сабақ (EduPage)",
                 typeHw: "Үй жұмысы",
                 typeSum: "БЖБ/ТЖБ дайындық",
@@ -244,7 +257,8 @@
                 modeWeekly: "Repeat weekly",
                 weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
                 btnAddPlan: "Add to schedule",
-                lblHomework: "All Homework (3 days + overdue)",
+                lblHomework: "Today's Homework",
+                drawerLabel: "Next days / Not for today",
                 taskPlaceholder: "Custom task or Summative",
                 lblTaskDur: "Minutes",
                 lblTaskTime: "Exact time (optional)",
@@ -255,13 +269,12 @@
                 minsUnit: "min",
                 btnRefresh: "Refresh",
                 emptyTimeline: "Nothing for today yet. Click 'Settings / Lesson Template' above or add plans on the left.",
-                noTasks: "No homework for the next 3 days",
+                noTodayTasks: "No tasks for today — other tasks are inside the drawer below",
                 fittedTag: "In today's plan",
                 overdueTag: "Overdue!",
                 summativeTag: "SUMMATIVE — PREPARE!",
                 postponeBtn: "Tomorrow →",
                 postponedBadge: "Moved to tomorrow",
-                overflowPrefix: "Doesn't fit into today's free time (saved for next days): ",
                 typeEdu: "Lesson (EduPage)",
                 typeHw: "Homework",
                 typeSum: "Summative Prep",
@@ -291,7 +304,8 @@
                 modeWeekly: "По дням / Weekly",
                 weekdays: ["Пн/Mo", "Вт/Tu", "Ср/We", "Чт/Th", "Пт/Fr", "Сб/Sa", "Вс/Su"],
                 btnAddPlan: "Добавить / Add to schedule",
-                lblHomework: "Все задачи / All Homework",
+                lblHomework: "На сегодня / Today's HW",
+                drawerLabel: "Не на сегодня / Next days",
                 taskPlaceholder: "Задача / Task or Summative",
                 lblTaskDur: "Минут / Mins",
                 lblTaskTime: "Время / Exact time",
@@ -302,13 +316,12 @@
                 minsUnit: "мин/min",
                 btnRefresh: "Обновить / Refresh",
                 emptyTimeline: "Пусто / Empty. Нажми «Настройки / Settings» сверху.",
-                noTasks: "Нет задач / No homework",
+                noTodayTasks: "На сегодня пусто / Check drawer below",
                 fittedTag: "В плане / Scheduled",
                 overdueTag: "Просрочено / Overdue!",
                 summativeTag: "СУММАТИВКА / SUMMATIVE!",
                 postponeBtn: "Завтра / Tomorrow →",
                 postponedBadge: "Отложено / Postponed",
-                overflowPrefix: "Не влезает сегодня / Left for later: ",
                 typeEdu: "Урок / Lesson (EduPage)",
                 typeHw: "Домашка / Homework",
                 typeSum: "СОР/СОЧ / Summative",
@@ -344,6 +357,20 @@
 
         let repeatMode = 'once';
         let selectedDays = [0, 2, 4];
+        let isDrawerOpen = false;
+
+        function toggleDrawer() {
+            isDrawerOpen = !isDrawerOpen;
+            const list = document.getElementById('laterTasksList');
+            const arrow = document.getElementById('drawerArrow');
+            if (isDrawerOpen) {
+                list.classList.remove('hidden');
+                arrow.style.transform = 'rotate(180deg)';
+            } else {
+                list.classList.add('hidden');
+                arrow.style.transform = 'rotate(0deg)';
+            }
+        }
 
         function getTodayStr() {
             const d = new Date();
@@ -474,6 +501,34 @@
             refreshPlan();
         }
 
+        function buildTaskCardHtml(task, t, isTodayPlan) {
+            const fittedHtml = isTodayPlan && !task.done
+                ? `<span class="inline-block bg-emerald-500/20 text-emerald-300 text-[10px] px-1.5 py-0.5 rounded font-semibold mr-1">✓ ${t.fittedTag}</span>` : '';
+            const overdueHtml = task.days_diff < 0 && !task.done
+                ? `<span class="inline-block bg-amber-500/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded font-bold mr-1">${t.overdueTag}</span>` : '';
+            const sumHtml = task.is_summative && !task.done
+                ? `<div class="text-[11px] font-bold text-rose-400 mt-0.5">⚠️ ${t.summativeTag}</div>` : '';
+            const actionBtn = !task.done ? (
+                task.postponed
+                    ? `<span class="text-[10px] text-indigo-400">${t.postponedBadge}</span>`
+                    : `<button onclick="postponeTask('${task.id}')" class="text-[11px] text-slate-400 hover:text-indigo-300 underline ml-auto shrink-0">${t.postponeBtn}</button>`
+            ) : '';
+
+            return `
+                <div class="p-2.5 rounded-xl bg-slate-950/60 border ${isTodayPlan && !task.done ? 'border-emerald-500/40' : (task.is_summative && !task.done ? 'border-rose-500/50' : 'border-slate-800')}">
+                    <div class="flex items-start gap-2.5">
+                        <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="mt-1 accent-emerald-500 cursor-pointer">
+                        <div class="flex-1">
+                            <div class="text-xs leading-relaxed ${task.done ? 'line-through text-slate-500' : 'text-slate-200'}">
+                                ${fittedHtml}${overdueHtml}${task.title} ${task.due_str ? '(' + task.due_str + ')' : ''} (${task.duration}м)
+                            </div>
+                            ${sumHtml}
+                        </div>
+                        ${actionBtn}
+                    </div>
+                </div>`;
+        }
+
         async function refreshPlan() {
             const t = I18N[state.lang] || I18N.ru;
             document.getElementById('eduIcal').value = state.edupage_ical;
@@ -525,44 +580,24 @@
                     </div>`;
             });
 
+            // Разделяем задачи: те, что попали в план на сегодня vs все остальные (в шторку)
             const fittedSet = new Set(data.fitted_ids || []);
-            const tasksEl = document.getElementById('tasksList');
-            tasksEl.innerHTML = data.tasks.length ? '' : `<p class="text-slate-500 text-xs">${t.noTasks}</p>`;
-            data.tasks.forEach(task => {
-                const isFitted = fittedSet.has(task.id) && !task.done;
-                const fittedHtml = isFitted
-                    ? `<span class="inline-block bg-emerald-500/20 text-emerald-300 text-[10px] px-1.5 py-0.5 rounded font-semibold mr-1">✓ ${t.fittedTag}</span>` : '';
-                const overdueHtml = task.days_diff < 0 && !task.done
-                    ? `<span class="inline-block bg-amber-500/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded font-bold mr-1">${t.overdueTag}</span>` : '';
-                const sumHtml = task.is_summative && !task.done
-                    ? `<div class="text-[11px] font-bold text-rose-400 mt-0.5">⚠️ ${t.summativeTag}</div>` : '';
-                const actionBtn = !task.done ? (
-                    task.postponed
-                        ? `<span class="text-[10px] text-indigo-400">${t.postponedBadge}</span>`
-                        : `<button onclick="postponeTask('${task.id}')" class="text-[11px] text-slate-400 hover:text-indigo-300 underline ml-auto shrink-0">${t.postponeBtn}</button>`
-                ) : '';
+            const todayTasks = data.tasks.filter(task => fittedSet.has(task.id));
+            const laterTasks = data.tasks.filter(task => !fittedSet.has(task.id));
 
-                tasksEl.innerHTML += `
-                    <div class="p-2.5 rounded-xl bg-slate-950/60 border ${isFitted ? 'border-emerald-500/40' : (task.is_summative && !task.done ? 'border-rose-500/50' : 'border-slate-800')}">
-                        <div class="flex items-start gap-2.5">
-                            <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="mt-1 accent-emerald-500 cursor-pointer">
-                            <div class="flex-1">
-                                <div class="text-xs leading-relaxed ${task.done ? 'line-through text-slate-500' : 'text-slate-200'}">
-                                    ${fittedHtml}${overdueHtml}${task.title} ${task.due_str ? '(' + task.due_str + ')' : ''} (${task.duration}м)
-                                </div>
-                                ${sumHtml}
-                            </div>
-                            ${actionBtn}
-                        </div>
-                    </div>`;
-            });
+            const todayEl = document.getElementById('todayTasksList');
+            todayEl.innerHTML = todayTasks.length
+                ? todayTasks.map(task => buildTaskCardHtml(task, t, true)).join('')
+                : `<p class="text-slate-500 text-xs">${t.noTodayTasks}</p>`;
 
-            const alertEl = document.getElementById('overflowAlert');
-            if (data.overflow.length > 0) {
-                alertEl.classList.remove('hidden');
-                alertEl.innerHTML = t.overflowPrefix + '<b>' + data.overflow.map(x => `${x.title} (${x.duration}м)`).join(', ') + '</b>';
+            const drawerWrap = document.getElementById('laterDrawerWrap');
+            const laterEl = document.getElementById('laterTasksList');
+            if (laterTasks.length > 0) {
+                drawerWrap.classList.remove('hidden');
+                document.getElementById('drawerTitle').innerText = `${t.drawerLabel} (${laterTasks.length})`;
+                laterEl.innerHTML = laterTasks.map(task => buildTaskCardHtml(task, t, false)).join('');
             } else {
-                alertEl.classList.add('hidden');
+                drawerWrap.classList.add('hidden');
             }
         }
 
