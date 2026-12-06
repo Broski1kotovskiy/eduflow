@@ -19,10 +19,9 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <div class="bg-slate-900 border border-slate-700 rounded-xl p-1 flex text-xs font-semibold">
-                    <button onclick="setLang('kk')" id="lang-kk" class="px-2 py-1 rounded-lg transition">ҚАЗ</button>
-                    <button onclick="setLang('ru')" id="lang-ru" class="px-2 py-1 rounded-lg transition">РУС</button>
-                    <button onclick="setLang('en')" id="lang-en" class="px-2 py-1 rounded-lg transition">ENG</button>
-                    <button onclick="setLang('ru_en')" id="lang-ru_en" class="px-2 py-1 rounded-lg transition">РУС/ENG</button>
+                    <button onclick="setLang('kk')" id="lang-kk" class="px-2.5 py-1 rounded-lg transition">ҚАЗ</button>
+                    <button onclick="setLang('ru')" id="lang-ru" class="px-2.5 py-1 rounded-lg transition">РУС</button>
+                    <button onclick="setLang('en')" id="lang-en" class="px-2.5 py-1 rounded-lg transition">ENG</button>
                 </div>
                 <button onclick="document.getElementById('settingsModal').classList.remove('hidden')" id="btnSettings"
                         class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl text-sm font-medium transition">
@@ -63,7 +62,6 @@
                 <div class="bg-slate-900/90 p-5 rounded-2xl border border-slate-800">
                     <h2 id="lblHomework" class="font-semibold mb-3 text-emerald-400 text-sm uppercase tracking-wider"></h2>
                     
-                    <!-- Задачи на сегодня -->
                     <div id="todayTasksList" class="space-y-2.5 text-sm mb-3"></div>
 
                     <!-- Шторка для задач не на сегодня -->
@@ -191,6 +189,7 @@
                 presetDesc: "Не хочешь возиться со ссылками? Загрузи готовое школьное расписание (Пн–Пт):",
                 btnPreset: "Загрузить стандартное расписание уроков (Пн–Пт)",
                 presetSuccess: "Базовое расписание уроков (08:30–14:00) добавлено на Пн–Пт!",
+                lessonWord: "урок",
                 eduInput: "Ссылка iCal (.ics) из EduPage:",
                 toddleInput: "Ссылка iCal (.ics) из Toddle:",
                 dayStart: "Подъём:",
@@ -238,6 +237,7 @@
                 presetDesc: "Сілтемелерсіз бастағың келе ме? Дайын мектеп кестесін жүкте (Дс–Жм):",
                 btnPreset: "Стандартты сабақ кестесін жүктеу (Дс–Жм)",
                 presetSuccess: "Базалық сабақ кестесі (08:30–14:00) Дс–Жм күндеріне қосылды!",
+                lessonWord: "сабақ",
                 eduInput: "EduPage iCal (.ics) сілтемесі:",
                 toddleInput: "Toddle iCal (.ics) сілтемесі:",
                 dayStart: "Ояну:",
@@ -285,6 +285,7 @@
                 presetDesc: "Don't want to deal with links? Load standard school lessons (Mon–Fri):",
                 btnPreset: "Load Default School Schedule (Mon–Fri)",
                 presetSuccess: "Default school lessons (08:30–14:00) added for Mon–Fri!",
+                lessonWord: "Lesson",
                 eduInput: "EduPage iCal (.ics) link:",
                 toddleInput: "Toddle iCal (.ics) link:",
                 dayStart: "Day start:",
@@ -292,53 +293,6 @@
                 dayEnd: "Bedtime:",
                 cancel: "Cancel",
                 save: "Save"
-            },
-            ru_en: {
-                subTitle: "Умный подбор важных ДЗ / Smart homework picker for today",
-                btnSettings: "Настройки / Settings",
-                lblAddPlan: "Добавить план / Add plan",
-                evPlaceholder: "Алгебра / Math, тренировка...",
-                lblStart: "Начало / Start",
-                lblEnd: "Конец / End",
-                modeOnce: "Сегодня / Today",
-                modeWeekly: "По дням / Weekly",
-                weekdays: ["Пн/Mo", "Вт/Tu", "Ср/We", "Чт/Th", "Пт/Fr", "Сб/Sa", "Вс/Su"],
-                btnAddPlan: "Добавить / Add to schedule",
-                lblHomework: "На сегодня / Today's HW",
-                drawerLabel: "Не на сегодня / Next days",
-                taskPlaceholder: "Задача / Task or Summative",
-                lblTaskDur: "Минут / Mins",
-                lblTaskTime: "Время / Exact time",
-                btnAddTask: "+ Задача / Add task",
-                lblSchedule: "План на сегодня / Today's Plan",
-                lblScheduleSub: "Подобрано под свободное время / Fitted to free time",
-                freeLabel: "Свободно / Free: ",
-                minsUnit: "мин/min",
-                btnRefresh: "Обновить / Refresh",
-                emptyTimeline: "Пусто / Empty. Нажми «Настройки / Settings» сверху.",
-                noTodayTasks: "На сегодня пусто / Check drawer below",
-                fittedTag: "В плане / Scheduled",
-                overdueTag: "Просрочено / Overdue!",
-                summativeTag: "СУММАТИВКА / SUMMATIVE!",
-                postponeBtn: "Завтра / Tomorrow →",
-                postponedBadge: "Отложено / Postponed",
-                typeEdu: "Урок / Lesson (EduPage)",
-                typeHw: "Домашка / Homework",
-                typeSum: "СОР/СОЧ / Summative",
-                typePersonal: "План / Personal",
-                delBtn: "Удалить / Del",
-                modalTitle: "Настройки / Settings",
-                modalDesc: "Загрузи шаблон уроков или вставь ссылки / Load template or paste iCal links.",
-                presetDesc: "Быстрый старт без ссылок / Quick start without links:",
-                btnPreset: "Загрузить расписание уроков / Load School Lessons (Mon–Fri)",
-                presetSuccess: "Расписание добавлено / Default schedule added!",
-                eduInput: "Ссылка EduPage iCal (.ics):",
-                toddleInput: "Ссылка Toddle iCal (.ics):",
-                dayStart: "Подъём / Start:",
-                hwStart: "Старт ДЗ / HW from:",
-                dayEnd: "Отбой / Bedtime:",
-                cancel: "Отмена / Cancel",
-                save: "Сохранить / Save"
             }
         };
 
@@ -354,6 +308,10 @@
             completed_ids: [],
             postponed_map: {}
         };
+
+        if (!['kk', 'ru', 'en'].includes(state.lang)) {
+            state.lang = 'ru';
+        }
 
         let repeatMode = 'once';
         let selectedDays = [0, 2, 4];
@@ -429,15 +387,15 @@
             box.innerHTML = '';
             t.weekdays.forEach((name, idx) => {
                 const active = selectedDays.includes(idx);
-                box.innerHTML += `<button type="button" onclick="toggleWeekday(${idx})" class="py-1.5 rounded-lg border text-[10px] ${active ? 'border-amber-500 bg-amber-500/20 text-amber-300 font-bold' : 'border-slate-700 bg-slate-950 text-slate-400'}">${name}</button>`;
+                box.innerHTML += `<button type="button" onclick="toggleWeekday(${idx})" class="py-1.5 rounded-lg border text-xs ${active ? 'border-amber-500 bg-amber-500/20 text-amber-300 font-bold' : 'border-slate-700 bg-slate-950 text-slate-400'}">${name}</button>`;
             });
         }
 
         function applyTranslations() {
             const t = I18N[state.lang] || I18N.ru;
-            ['kk', 'ru', 'en', 'ru_en'].forEach(code => {
+            ['kk', 'ru', 'en'].forEach(code => {
                 const el = document.getElementById('lang-' + code);
-                el.className = state.lang === code ? "px-2 py-1 rounded-lg bg-indigo-600 text-white" : "px-2 py-1 rounded-lg text-slate-400 hover:text-white";
+                el.className = state.lang === code ? "px-2.5 py-1 rounded-lg bg-indigo-600 text-white" : "px-2.5 py-1 rounded-lg text-slate-400 hover:text-white";
             });
 
             document.getElementById('todayBadge').innerText = getTodayStr();
@@ -477,17 +435,18 @@
         function loadDefaultSchedule() {
             const t = I18N[state.lang] || I18N.ru;
             const lessons = [
-                { title: "1 урок / Lesson 1", start: "08:30", end: "09:15" },
-                { title: "2 урок / Lesson 2", start: "09:25", end: "10:10" },
-                { title: "3 урок / Lesson 3", start: "10:25", end: "11:10" },
-                { title: "4 урок / Lesson 4", start: "11:25", end: "12:10" },
-                { title: "5 урок / Lesson 5", start: "12:20", end: "13:05" },
-                { title: "6 урок / Lesson 6", start: "13:15", end: "14:00" }
+                { num: 1, start: "08:30", end: "09:15" },
+                { num: 2, start: "09:25", end: "10:10" },
+                { num: 3, start: "10:25", end: "11:10" },
+                { num: 4, start: "11:25", end: "12:10" },
+                { num: 5, start: "12:20", end: "13:05" },
+                { num: 6, start: "13:15", end: "14:00" }
             ];
             lessons.forEach((l, idx) => {
+                const title = state.lang === 'en' ? `${t.lessonWord} ${l.num}` : `${l.num} ${t.lessonWord}`;
                 state.personal_events.push({
                     id: 'preset_' + Date.now() + '_' + idx,
-                    title: l.title,
+                    title: title,
                     start: l.start,
                     end: l.end,
                     type: 'personal',
@@ -520,7 +479,7 @@
                         <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="mt-1 accent-emerald-500 cursor-pointer">
                         <div class="flex-1">
                             <div class="text-xs leading-relaxed ${task.done ? 'line-through text-slate-500' : 'text-slate-200'}">
-                                ${fittedHtml}${overdueHtml}${task.title} ${task.due_str ? '(' + task.due_str + ')' : ''} (${task.duration}м)
+                                ${fittedHtml}${overdueHtml}${task.title} ${task.due_str ? '(' + task.due_str + ')' : ''} (${task.duration} ${t.minsUnit})
                             </div>
                             ${sumHtml}
                         </div>
@@ -580,7 +539,6 @@
                     </div>`;
             });
 
-            // Разделяем задачи: те, что попали в план на сегодня vs все остальные (в шторку)
             const fittedSet = new Set(data.fitted_ids || []);
             const todayTasks = data.tasks.filter(task => fittedSet.has(task.id));
             const laterTasks = data.tasks.filter(task => !fittedSet.has(task.id));
