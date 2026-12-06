@@ -3,70 +3,86 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EduFlow — Умный планировщик</title>
+    <title>EduFlow</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-8 font-sans">
     <div class="max-w-5xl mx-auto">
+        <!-- Шапка -->
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b border-slate-800 pb-5">
             <div>
-                <h1 class="text-2xl font-bold text-indigo-400">EduFlow</h1>
-                <p class="text-slate-400 text-sm">Автоматический план дня из EduPage и Toddle (данные хранятся только у тебя)</p>
+                <div class="flex items-center gap-3">
+                    <h1 class="text-2xl font-bold text-indigo-400">EduFlow</h1>
+                    <span id="todayBadge" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg"></span>
+                </div>
+                <p id="subTitle" class="text-slate-400 text-sm mt-1"></p>
             </div>
-            <button onclick="document.getElementById('settingsModal').classList.remove('hidden')" 
-                    class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 rounded-xl text-sm font-medium transition">
-                Подключить EduPage и Toddle
-            </button>
+            <div class="flex items-center gap-2">
+                <!-- Переключатель языков -->
+                <div class="bg-slate-900 border border-slate-700 rounded-xl p-1 flex text-xs font-semibold">
+                    <button onclick="setLang('kk')" id="lang-kk" class="px-2.5 py-1 rounded-lg transition">ҚАЗ</button>
+                    <button onclick="setLang('ru')" id="lang-ru" class="px-2.5 py-1 rounded-lg transition">РУС</button>
+                    <button onclick="setLang('en')" id="lang-en" class="px-2.5 py-1 rounded-lg transition">ENG</button>
+                </div>
+                <button onclick="document.getElementById('settingsModal').classList.remove('hidden')" id="btnSettings"
+                        class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl text-sm font-medium transition">
+                </button>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Левая колонка -->
             <div class="space-y-6">
+                <!-- Добавление планов -->
                 <div class="bg-slate-900/90 p-5 rounded-2xl border border-slate-800">
-                    <h2 class="font-semibold mb-3 text-amber-400 text-sm uppercase tracking-wider">Добавить план в день</h2>
-                    <input id="evTitle" placeholder="Тренировка, прогулка с друзьями..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm mb-3">
+                    <h2 id="lblAddPlan" class="font-semibold mb-3 text-amber-400 text-sm uppercase tracking-wider"></h2>
+                    <input id="evTitle" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm mb-3">
+                    
                     <div class="flex gap-2 mb-3">
                         <div class="w-1/2">
-                            <span class="text-[11px] text-slate-400 block mb-1">Начало</span>
+                            <span id="lblStart" class="text-[11px] text-slate-400 block mb-1"></span>
                             <input id="evStart" type="time" value="17:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm">
                         </div>
                         <div class="w-1/2">
-                            <span class="text-[11px] text-slate-400 block mb-1">Конец</span>
+                            <span id="lblEnd" class="text-[11px] text-slate-400 block mb-1"></span>
                             <input id="evEnd" type="time" value="19:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm">
                         </div>
                     </div>
-                    <select id="evType" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm mb-3">
-                        <option value="unexpected">Неожиданный план (срочно)</option>
-                        <option value="personal">Личный план / Секция</option>
-                    </select>
-                    <button onclick="addEvent()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 py-2.5 rounded-xl font-medium text-sm">
-                        Вклинить и пересчитать
-                    </button>
+
+                    <!-- Одноразовый или многоразовый -->
+                    <div class="flex gap-2 mb-3 text-xs">
+                        <button type="button" onclick="setRepeatMode('once')" id="modeOnce" class="w-1/2 py-2 rounded-xl border font-medium transition"></button>
+                        <button type="button" onclick="setRepeatMode('weekly')" id="modeWeekly" class="w-1/2 py-2 rounded-xl border font-medium transition"></button>
+                    </div>
+
+                    <!-- Выбор дней недели -->
+                    <div id="weekdaysBox" class="hidden grid grid-cols-7 gap-1 mb-3 text-center text-xs"></div>
+
+                    <button onclick="addEvent()" id="btnAddPlan" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 py-2.5 rounded-xl font-medium text-sm"></button>
                 </div>
 
+                <!-- Домашка -->
                 <div class="bg-slate-900/90 p-5 rounded-2xl border border-slate-800">
-                    <h2 class="font-semibold mb-3 text-emerald-400 text-sm uppercase tracking-wider">Домашка (Toddle + своя)</h2>
-                    <div id="tasksList" class="space-y-2 text-sm mb-4"></div>
+                    <h2 id="lblHomework" class="font-semibold mb-3 text-emerald-400 text-sm uppercase tracking-wider"></h2>
+                    <div id="tasksList" class="space-y-2.5 text-sm mb-4"></div>
                     <div class="pt-3 border-t border-slate-800">
-                        <input id="taskTitle" placeholder="Своя задача / предмет" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm mb-2">
+                        <input id="taskTitle" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm mb-2">
                         <div class="flex gap-2">
                             <input id="taskDur" type="number" value="45" min="10" max="240" class="w-1/2 bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm">
-                            <button onclick="addManualTask()" class="w-1/2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-700/50 rounded-xl text-xs font-medium">
-                                + Задача (мин)
-                            </button>
+                            <button onclick="addManualTask()" id="btnAddTask" class="w-1/2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-700/50 rounded-xl text-xs font-medium"></button>
                         </div>
                     </div>
                 </div>
             </div>
 
+            <!-- Правая колонка: Таймлайн -->
             <div class="lg:col-span-2 bg-slate-900/90 p-6 rounded-2xl border border-slate-800">
                 <div class="flex justify-between items-center mb-5">
                     <div>
-                        <h2 class="text-lg font-semibold">Твой распорядок на сегодня</h2>
-                        <p class="text-xs text-slate-400">Автоматическое распределение с перерывами по 10 минут</p>
+                        <h2 id="lblSchedule" class="text-lg font-semibold"></h2>
+                        <p id="lblScheduleSub" class="text-xs text-slate-400"></p>
                     </div>
-                    <button onclick="refreshPlan()" class="text-xs bg-slate-800 px-3 py-2 rounded-xl hover:bg-slate-700 border border-slate-700">
-                        Обновить
-                    </button>
+                    <button onclick="refreshPlan()" id="btnRefresh" class="text-xs bg-slate-800 px-3 py-2 rounded-xl hover:bg-slate-700 border border-slate-700"></button>
                 </div>
                 <div id="overflowAlert" class="hidden bg-red-950/60 border border-red-700 text-red-200 p-3.5 rounded-xl text-sm mb-4"></div>
                 <div id="timeline" class="space-y-3"></div>
@@ -74,82 +90,300 @@
         </div>
     </div>
 
+    <!-- Настройки ссылок -->
     <div id="settingsModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6">
-            <h3 class="text-lg font-bold mb-1">Подключение календарей</h3>
-            <p class="text-xs text-slate-400 mb-4">Пароли не нужны — всё сохраняется только в памяти твоего браузера.</p>
+            <h3 id="lblModalTitle" class="text-lg font-bold mb-1"></h3>
+            <p id="lblModalDesc" class="text-xs text-slate-400 mb-4"></p>
             
-            <label class="block text-xs font-medium text-blue-400 mb-1">Ссылка iCal (.ics) из EduPage:</label>
+            <label id="lblEduInput" class="block text-xs font-medium text-blue-400 mb-1"></label>
             <input id="eduIcal" placeholder="https://school.edupage.org/ical/..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm mb-3">
             
-            <label class="block text-xs font-medium text-emerald-400 mb-1">Ссылка iCal (.ics) из Toddle:</label>
+            <label id="lblToddleInput" class="block text-xs font-medium text-emerald-400 mb-1"></label>
             <input id="toddleIcal" placeholder="https://app.toddleapp.com/ical/..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm mb-4">
 
             <div class="flex gap-3 mb-5">
                 <div class="w-1/2">
-                    <label class="block text-xs text-slate-400 mb-1">Начало дня:</label>
+                    <label id="lblDayStart" class="block text-xs text-slate-400 mb-1"></label>
                     <input id="dayStart" type="time" value="08:00" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm">
                 </div>
                 <div class="w-1/2">
-                    <label class="block text-xs text-slate-400 mb-1">Отбой:</label>
+                    <label id="lblDayEnd" class="block text-xs text-slate-400 mb-1"></label>
                     <input id="dayEnd" type="time" value="22:30" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-sm">
                 </div>
             </div>
             
             <div class="flex justify-end gap-2">
-                <button onclick="document.getElementById('settingsModal').classList.add('hidden')" class="px-4 py-2 text-sm text-slate-400">Отмена</button>
-                <button onclick="saveSettings()" class="bg-indigo-600 hover:bg-indigo-500 px-5 py-2 rounded-xl text-sm font-medium">Сохранить</button>
+                <button onclick="document.getElementById('settingsModal').classList.add('hidden')" id="btnCancel" class="px-4 py-2 text-sm text-slate-400"></button>
+                <button onclick="saveSettings()" id="btnSave" class="bg-indigo-600 hover:bg-indigo-500 px-5 py-2 rounded-xl text-sm font-medium"></button>
             </div>
         </div>
     </div>
 
     <script>
-        let state = JSON.parse(localStorage.getItem('eduflow_state')) || {
+        const I18N = {
+            ru: {
+                subTitle: "Умный план дня (данные сохраняются в браузере навсегда)",
+                btnSettings: "Ссылки EduPage / Toddle",
+                lblAddPlan: "Добавить план или урок",
+                evPlaceholder: "Алгебра, тренировка, секция...",
+                lblStart: "Начало",
+                lblEnd: "Конец",
+                modeOnce: "Только сегодня",
+                modeWeekly: "По дням недели",
+                weekdays: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+                btnAddPlan: "Добавить в расписание",
+                lblHomework: "Домашка (на 3 дня + долги)",
+                taskPlaceholder: "Своя домашка или СОР/СОЧ",
+                btnAddTask: "+ Задача (мин)",
+                lblSchedule: "Твой распорядок на сегодня",
+                lblScheduleSub: "Обновляется каждый день автоматически",
+                btnRefresh: "Обновить",
+                emptyTimeline: "На сегодня пусто. Нажми «Ссылки EduPage / Toddle» сверху или добавь планы слева.",
+                noTasks: "Задач на ближайшие 3 дня нет",
+                overdueTag: "Просрочено!",
+                summativeTag: "СУММАТИВКА — ПОДГОТОВЬСЯ!",
+                postponeBtn: "На завтра →",
+                postponedBadge: "Отложено на завтра",
+                overflowPrefix: "Не помещаются до отбоя: ",
+                typeEdu: "Урок (EduPage)",
+                typeHw: "Домашка",
+                typeSum: "Подготовка к СОР/СОЧ",
+                typePersonal: "Мой план",
+                delBtn: "Удалить",
+                modalTitle: "Подключение один раз",
+                modalDesc: "Вставь ссылки один раз — браузер запомнит их навсегда и будет обновлять дни сам.",
+                eduInput: "Ссылка iCal (.ics) из EduPage:",
+                toddleInput: "Ссылка iCal (.ics) из Toddle:",
+                dayStart: "Начало дня:",
+                dayEnd: "Отбой:",
+                cancel: "Отмена",
+                save: "Сохранить навсегда"
+            },
+            kk: {
+                subTitle: "Күнделікті ақылды жоспар (деректер браузерде мәңгі сақталады)",
+                btnSettings: "EduPage / Toddle сілтемелері",
+                lblAddPlan: "Жоспар немесе сабақ қосу",
+                evPlaceholder: "Алгебра, жаттығу, үйірме...",
+                lblStart: "Басталуы",
+                lblEnd: "Аяқталуы",
+                modeOnce: "Тек бүгін",
+                modeWeekly: "Апта күндері бойынша",
+                weekdays: ["Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жк"],
+                btnAddPlan: "Кестеге қосу",
+                lblHomework: "Үй жұмысы (3 күн + қарыздар)",
+                taskPlaceholder: "Үй жұмысы немесе БЖБ/ТЖБ",
+                btnAddTask: "+ Тапсырма (мин)",
+                lblSchedule: "Бүгінгі күн тәртібің",
+                lblScheduleSub: "Күн сайын автоматты түрде жаңарады",
+                btnRefresh: "Жаңарту",
+                emptyTimeline: "Бүгінге бос. Жоғарыдағы «EduPage / Toddle сілтемелері» батырмасын бас немесе сол жақтан жоспар қос.",
+                noTasks: "Алдағы 3 күнге тапсырма жоқ",
+                overdueTag: "Мерзімі өткен!",
+                summativeTag: "БЖБ / ТЖБ — ДАЙЫНДАЛ!",
+                postponeBtn: "Ертеңге →",
+                postponedBadge: "Ертеңге шегерілді",
+                overflowPrefix: "Ұйқыға дейін сыймайды: ",
+                typeEdu: "Сабақ (EduPage)",
+                typeHw: "Үй жұмысы",
+                typeSum: "БЖБ/ТЖБ дайындық",
+                typePersonal: "Жеке жоспар",
+                delBtn: "Өшіру",
+                modalTitle: "Бір рет қосу",
+                modalDesc: "Сілтемелерді бір рет енгіз — браузер оларды сақтап, күндерді өзі жаңартып отырады.",
+                eduInput: "EduPage iCal (.ics) сілтемесі:",
+                toddleInput: "Toddle iCal (.ics) сілтемесі:",
+                dayStart: "Күннің басталуы:",
+                dayEnd: "Ұйқы уақыты:",
+                cancel: "Болдырмау",
+                save: "Сақтау"
+            },
+            en: {
+                subTitle: "Smart daily planner (saved permanently in your browser)",
+                btnSettings: "EduPage / Toddle Links",
+                lblAddPlan: "Add plan or lesson",
+                evPlaceholder: "Math, workout, club...",
+                lblStart: "Start",
+                lblEnd: "End",
+                modeOnce: "Today only",
+                modeWeekly: "Repeat weekly",
+                weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+                btnAddPlan: "Add to schedule",
+                lblHomework: "Homework (3 days + overdue)",
+                taskPlaceholder: "Custom task or Summative",
+                btnAddTask: "+ Task (min)",
+                lblSchedule: "Your schedule for today",
+                lblScheduleSub: "Updates automatically every day",
+                btnRefresh: "Refresh",
+                emptyTimeline: "Nothing for today yet. Click 'EduPage / Toddle Links' above or add plans on the left.",
+                noTasks: "No homework for the next 3 days",
+                overdueTag: "Overdue!",
+                summativeTag: "SUMMATIVE — PREPARE!",
+                postponeBtn: "Tomorrow →",
+                postponedBadge: "Moved to tomorrow",
+                overflowPrefix: "Won't fit before bedtime: ",
+                typeEdu: "Lesson (EduPage)",
+                typeHw: "Homework",
+                typeSum: "Summative Prep",
+                typePersonal: "Personal plan",
+                delBtn: "Delete",
+                modalTitle: "One-time setup",
+                modalDesc: "Paste links once — your browser remembers them forever and updates days automatically.",
+                eduInput: "EduPage iCal (.ics) link:",
+                toddleInput: "Toddle iCal (.ics) link:",
+                dayStart: "Day start:",
+                dayEnd: "Bedtime:",
+                cancel: "Cancel",
+                save: "Save forever"
+            }
+        };
+
+        let state = JSON.parse(localStorage.getItem('eduflow_v2')) || {
+            lang: 'ru',
             edupage_ical: '',
             toddle_ical: '',
             day_start: '08:00',
             day_end: '22:30',
             personal_events: [],
             manual_tasks: [],
-            completed_ids: []
+            completed_ids: [],
+            postponed_map: {}
         };
 
+        let repeatMode = 'once';
+        let selectedDays = [0, 2, 4]; // Пн, Ср, Пт по умолчанию
+
+        function getTodayStr() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset();
+            const local = new Date(d.getTime() - (offset * 60 * 1000));
+            return local.toISOString().split('T')[0];
+        }
+
+        function getTomorrowStr() {
+            const d = new Date();
+            d.setDate(d.getDate() + 1);
+            const offset = d.getTimezoneOffset();
+            const local = new Date(d.getTime() - (offset * 60 * 1000));
+            return local.toISOString().split('T')[0];
+        }
+
         function saveLocal() {
-            localStorage.setItem('eduflow_state', JSON.stringify(state));
+            localStorage.setItem('eduflow_v2', JSON.stringify(state));
+        }
+
+        function setLang(l) {
+            state.lang = l;
+            saveLocal();
+            applyTranslations();
+            refreshPlan();
+        }
+
+        function setRepeatMode(mode) {
+            repeatMode = mode;
+            const onceBtn = document.getElementById('modeOnce');
+            const weekBtn = document.getElementById('modeWeekly');
+            const box = document.getElementById('weekdaysBox');
+            if (mode === 'once') {
+                onceBtn.className = "w-1/2 py-2 rounded-xl border border-indigo-500 bg-indigo-600/20 text-indigo-300 font-medium";
+                weekBtn.className = "w-1/2 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 font-medium";
+                box.classList.add('hidden');
+            } else {
+                weekBtn.className = "w-1/2 py-2 rounded-xl border border-indigo-500 bg-indigo-600/20 text-indigo-300 font-medium";
+                onceBtn.className = "w-1/2 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 font-medium";
+                box.classList.remove('hidden');
+            }
+        }
+
+        function toggleWeekday(idx) {
+            if (selectedDays.includes(idx)) {
+                selectedDays = selectedDays.filter(d => d !== idx);
+            } else {
+                selectedDays.push(idx);
+            }
+            renderWeekdays();
+        }
+
+        function renderWeekdays() {
+            const t = I18N[state.lang] || I18N.ru;
+            const box = document.getElementById('weekdaysBox');
+            box.innerHTML = '';
+            t.weekdays.forEach((name, idx) => {
+                const active = selectedDays.includes(idx);
+                box.innerHTML += `<button type="button" onclick="toggleWeekday(${idx})" class="py-1.5 rounded-lg border ${active ? 'border-amber-500 bg-amber-500/20 text-amber-300 font-bold' : 'border-slate-700 bg-slate-950 text-slate-400'}">${name}</button>`;
+            });
+        }
+
+        function applyTranslations() {
+            const t = I18N[state.lang] || I18N.ru;
+            ['kk', 'ru', 'en'].forEach(code => {
+                const el = document.getElementById('lang-' + code);
+                el.className = state.lang === code ? "px-2.5 py-1 rounded-lg bg-indigo-600 text-white" : "px-2.5 py-1 rounded-lg text-slate-400 hover:text-white";
+            });
+
+            document.getElementById('todayBadge').innerText = getTodayStr();
+            document.getElementById('subTitle').innerText = t.subTitle;
+            document.getElementById('btnSettings').innerText = t.btnSettings;
+            document.getElementById('lblAddPlan').innerText = t.lblAddPlan;
+            document.getElementById('evTitle').placeholder = t.evPlaceholder;
+            document.getElementById('lblStart').innerText = t.lblStart;
+            document.getElementById('lblEnd').innerText = t.lblEnd;
+            document.getElementById('modeOnce').innerText = t.modeOnce;
+            document.getElementById('modeWeekly').innerText = t.modeWeekly;
+            document.getElementById('btnAddPlan').innerText = t.btnAddPlan;
+            document.getElementById('lblHomework').innerText = t.lblHomework;
+            document.getElementById('taskTitle').placeholder = t.taskPlaceholder;
+            document.getElementById('btnAddTask').innerText = t.btnAddTask;
+            document.getElementById('lblSchedule').innerText = t.lblSchedule;
+            document.getElementById('lblScheduleSub').innerText = t.lblScheduleSub;
+            document.getElementById('btnRefresh').innerText = t.btnRefresh;
+            document.getElementById('lblModalTitle').innerText = t.modalTitle;
+            document.getElementById('lblModalDesc').innerText = t.modalDesc;
+            document.getElementById('lblEduInput').innerText = t.eduInput;
+            document.getElementById('lblToddleInput').innerText = t.toddleInput;
+            document.getElementById('lblDayStart').innerText = t.dayStart;
+            document.getElementById('lblDayEnd').innerText = t.dayEnd;
+            document.getElementById('btnCancel').innerText = t.cancel;
+            document.getElementById('btnSave').innerText = t.save;
+
+            renderWeekdays();
+            setRepeatMode(repeatMode);
         }
 
         async function refreshPlan() {
+            const t = I18N[state.lang] || I18N.ru;
             document.getElementById('eduIcal').value = state.edupage_ical;
             document.getElementById('toddleIcal').value = state.toddle_ical;
             document.getElementById('dayStart').value = state.day_start;
             document.getElementById('dayEnd').value = state.day_end;
 
+            const payload = { ...state, client_date: getTodayStr() };
             const res = await fetch('/api/build', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(state)
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
 
             const colors = {
                 edupage: 'border-blue-500 bg-blue-500/10',
                 toddle: 'border-emerald-500 bg-emerald-500/10',
-                personal: 'border-purple-500 bg-purple-500/10',
-                unexpected: 'border-amber-500 bg-amber-500/15'
+                summative: 'border-rose-500 bg-rose-500/15',
+                personal: 'border-purple-500 bg-purple-500/10'
             };
             const labels = {
-                edupage: 'EduPage (Урок)',
-                toddle: 'Домашка (Авто-слот)',
-                personal: 'Личный план',
-                unexpected: 'Внезапный план'
+                edupage: t.typeEdu,
+                toddle: t.typeHw,
+                summative: t.typeSum,
+                personal: t.typePersonal
             };
 
             const tl = document.getElementById('timeline');
-            tl.innerHTML = data.timeline.length ? '' : '<div class="text-slate-500 text-sm py-8 text-center border border-dashed border-slate-800 rounded-xl">Расписание пустое. Нажми «Подключить EduPage и Toddle» сверху или добавь планы слева.</div>';
+            tl.innerHTML = data.timeline.length ? '' : `<div class="text-slate-500 text-sm py-8 text-center border border-dashed border-slate-800 rounded-xl">${t.emptyTimeline}</div>`;
             
             data.timeline.forEach(item => {
-                const delBtn = (item.type === 'personal' || item.type === 'unexpected') 
-                    ? `<button onclick="deleteEvent('${item.id}')" class="text-xs text-slate-500 hover:text-red-400">Удалить</button>` 
+                const delBtn = item.type === 'personal'
+                    ? `<button onclick="deleteEvent('${item.id}')" class="text-xs text-slate-500 hover:text-red-400">${t.delBtn}</button>` 
                     : '';
                 tl.innerHTML += `
                     <div class="p-4 rounded-xl border-l-4 flex justify-between items-center ${colors[item.type] || 'border-slate-500 bg-slate-800'}">
@@ -162,19 +396,37 @@
             });
 
             const tasksEl = document.getElementById('tasksList');
-            tasksEl.innerHTML = data.tasks.length ? '' : '<p class="text-slate-500 text-xs">Задач пока нет</p>';
-            data.tasks.forEach(t => {
+            tasksEl.innerHTML = data.tasks.length ? '' : `<p class="text-slate-500 text-xs">${t.noTasks}</p>`;
+            data.tasks.forEach(task => {
+                const overdueHtml = task.days_diff < 0 && !task.done
+                    ? `<span class="inline-block bg-amber-500/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded font-bold mr-1">${t.overdueTag}</span>` : '';
+                const sumHtml = task.is_summative && !task.done
+                    ? `<div class="text-[11px] font-bold text-rose-400 mt-0.5">⚠️ ${t.summativeTag}</div>` : '';
+                const actionBtn = !task.done ? (
+                    task.postponed
+                        ? `<span class="text-[10px] text-indigo-400">${t.postponedBadge}</span>`
+                        : `<button onclick="postponeTask('${task.id}')" class="text-[11px] text-slate-400 hover:text-indigo-300 underline ml-auto shrink-0">${t.postponeBtn}</button>`
+                ) : '';
+
                 tasksEl.innerHTML += `
-                    <label class="flex items-start gap-2.5 cursor-pointer p-2 rounded-xl hover:bg-slate-800/70">
-                        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" class="mt-1 accent-emerald-500">
-                        <span class="text-xs leading-relaxed ${t.done ? 'line-through text-slate-500' : 'text-slate-200'}">${t.title}</span>
-                    </label>`;
+                    <div class="p-2.5 rounded-xl bg-slate-950/60 border ${task.is_summative && !task.done ? 'border-rose-500/50' : 'border-slate-800'}">
+                        <div class="flex items-start gap-2.5">
+                            <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask('${task.id}')" class="mt-1 accent-emerald-500 cursor-pointer">
+                            <div class="flex-1">
+                                <div class="text-xs leading-relaxed ${task.done ? 'line-through text-slate-500' : 'text-slate-200'}">
+                                    ${overdueHtml}${task.title} ${task.due_str ? '(' + task.due_str + ')' : ''}
+                                </div>
+                                ${sumHtml}
+                            </div>
+                            ${actionBtn}
+                        </div>
+                    </div>`;
             });
 
             const alertEl = document.getElementById('overflowAlert');
             if (data.overflow.length > 0) {
                 alertEl.classList.remove('hidden');
-                alertEl.innerHTML = 'Не помещаются до отбоя: <b>' + data.overflow.map(x => x.title).join(', ') + '</b>';
+                alertEl.innerHTML = t.overflowPrefix + '<b>' + data.overflow.map(x => x.title).join(', ') + '</b>';
             } else {
                 alertEl.classList.add('hidden');
             }
@@ -198,7 +450,10 @@
                 title: title,
                 start: document.getElementById('evStart').value,
                 end: document.getElementById('evEnd').value,
-                type: document.getElementById('evType').value
+                type: 'personal',
+                repeat_type: repeatMode,
+                date: getTodayStr(),
+                days: [...selectedDays]
             });
             document.getElementById('evTitle').value = '';
             saveLocal();
@@ -221,7 +476,7 @@
                 title: title,
                 duration: dur,
                 priority: 'Средний',
-                done: false
+                created_date: getTodayStr()
             });
             document.getElementById('taskTitle').value = '';
             saveLocal();
@@ -234,13 +489,28 @@
             } else {
                 state.completed_ids.push(id);
             }
-            state.manual_tasks.forEach(t => {
-                if (t.id === id) t.done = !t.done;
-            });
             saveLocal();
             refreshPlan();
         }
 
+        function postponeTask(id) {
+            state.postponed_map[id] = getTomorrowStr();
+            saveLocal();
+            refreshPlan();
+        }
+
+        // Автообновление, если вкладка была открыта со вчерашнего дня
+        let lastCheckedDate = getTodayStr();
+        setInterval(() => {
+            const nowStr = getTodayStr();
+            if (nowStr !== lastCheckedDate) {
+                lastCheckedDate = nowStr;
+                applyTranslations();
+                refreshPlan();
+            }
+        }, 60000);
+
+        applyTranslations();
         refreshPlan();
     </script>
 </body>
