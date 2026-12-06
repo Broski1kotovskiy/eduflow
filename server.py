@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 import requests
 from icalendar import Calendar
 from flask import Flask, render_template, request, jsonify
@@ -7,6 +7,10 @@ app = Flask(__name__)
 
 SUMMATIVE_KEYWORDS = [
     "сор", "соч", "бжб", "тжб", "summative", "test", "exam", "quiz", "контрольная", "бақылау"
+]
+
+MEDIA_ART_KEYWORDS = [
+    "media art", "mediaart", "медиа арт", "медиаарт", "media-art"
 ]
 
 def time_to_mins(t_str):
@@ -21,6 +25,16 @@ def mins_to_time(mins):
 def is_summative_task(title):
     low = title.lower()
     return any(k in low for k in SUMMATIVE_KEYWORDS)
+
+def get_task_duration(title, summative=False, custom_dur=None):
+    low = title.lower()
+    if any(k in low for k in MEDIA_ART_KEYWORDS):
+        return 45
+    if custom_dur is not None:
+        return int(custom_dur)
+    if summative:
+        return 60
+    return 30
 
 def fetch_edupage_lessons(ical_url, target_date):
     lessons = []
@@ -54,7 +68,15 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
         cal = Calendar.from_ical(resp.content)
         for component in cal.walk("VEVENT"):
             dtstart = component.get("dtstart").dt
-            due_date = dtstart.date() if hasattr(dtstart, "date") else dtstart
+            if isinstance(dtstart, datetime):
+                due_date = dtstart.date()
+                due_str = dtstart.strftime("%d.%m %H:%M")
+                due_sort = dtstart.strftime("%Y-%m-%d %H:%M")
+            else:
+                due_date = dtstart
+                due_str = dtstart.strftime("%d.%m 23:59")
+                due_sort = dtstart.strftime("%Y-%m-%d 23:59")
+
             diff = (due_date - target_date).days
             if -4 <= diff <= 3:
                 uid = str(component.get("uid"))
@@ -71,13 +93,15 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
                     "id": uid,
                     "subject": "Toddle",
                     "title": summary,
-                    "due_str": due_date.strftime("%d.%m"),
+                    "due_str": due_str,
+                    "due_sort": due_sort,
                     "days_diff": diff,
-                    "duration": 60 if summative else 40,
+                    "duration": get_task_duration(summary, summative=summative),
                     "priority": prio,
                     "is_summative": summative,
                     "done": done,
-                    "postponed": is_postponed_today
+                    "postponed": is_postponed_today,
+                    "postponed_until": postponed_until
                 })
     except Exception:
         pass
@@ -87,9 +111,10 @@ def task_importance_score(task):
     is_sum = 0 if task.get("is_summative") else 1
     diff = task.get("days_diff", 2)
     urgency = diff if diff >= 0 else -1
+    due_sort = task.get("due_sort", "9999-12-31 23:59")
     prio_map = {"Высокий": 1, "Средний": 2, "Низкий": 3}
     prio = prio_map.get(task.get("priority", "Средний"), 2)
-    return (is_sum, urgency, prio, int(task.get("duration", 40)))
+    return (is_sum, urgency, due_sort, prio)
 
 @app.route("/")
 def index():
@@ -108,14 +133,14 @@ def build_plan():
             "fixed": "Точное время",
             "summative": "Важно: СОР/СОЧ",
             "overdue": "Долг",
-            "urgent": "Срочно: на завтра",
+            "urgent": "Срочно: дедлайн близко",
             "fits": "Успеваешь сегодня"
         },
         "kk": {
             "fixed": "Нақты уақыт",
             "summative": "Маңызды: БЖБ/ТЖБ",
             "overdue": "Қарыз",
-            "urgent": "Шұғыл: ертеңге",
+            "urgent": "Шұғыл: дедлайн жақын",
             "fits": "Бүгін үлгересің"
         },
         "en": {
@@ -155,20 +180,38 @@ def build_plan():
     toddle_tasks = fetch_toddle_homework(
         data.get("toddle_ical", ""), target_date, completed_ids, postponed_map
     )
+
     manual_today = []
     for t in data.get("manual_tasks", []):
-        created = date.fromisoformat(t.get("created_date", today_str))
-        diff = (created - target_date).days
+        due_dt_str = t.get("due_datetime")
+        if due_dt_str:
+            due_dt = datetime.fromisoformat(due_dt_str)
+            due_date = due_dt.date()
+            due_str = due_dt.strftime("%d.%m %H:%M")
+            due_sort = due_dt.strftime("%Y-%m-%d %H:%M")
+        else:
+            due_date = date.fromisoformat(t.get("created_date", today_str))
+            due_str = due_date.strftime("%d.%m 23:59")
+            due_sort = due_date.strftime("%Y-%m-%d 23:59")
+
+        diff = (due_date - target_date).days
         done = t["id"] in completed_ids
         if diff < -4 or (diff < 0 and done):
             continue
         postponed_until = postponed_map.get(t["id"], "")
+        summative = is_summative_task(t["title"])
+        dur = get_task_duration(t["title"], summative=summative, custom_dur=t.get("duration"))
+
         manual_today.append({
             **t,
+            "due_str": due_str,
+            "due_sort": due_sort,
             "days_diff": diff,
-            "is_summative": is_summative_task(t["title"]),
+            "duration": dur,
+            "is_summative": summative,
             "done": done,
-            "postponed": postponed_until > today_str
+            "postponed": postponed_until > today_str,
+            "postponed_until": postponed_until
         })
 
     all_tasks = toddle_tasks + manual_today
@@ -183,7 +226,7 @@ def build_plan():
     for task in pending:
         if task.get("fixed_time"):
             s = time_to_mins(task["fixed_time"])
-            dur = int(task.get("duration", 40))
+            dur = int(task.get("duration", 30))
             timeline.append({
                 "id": task["id"],
                 "title": f"{task['subject']}: {task['title']}",
@@ -192,7 +235,8 @@ def build_plan():
                 "start_m": s,
                 "end_m": s + dur,
                 "type": "summative" if task.get("is_summative") else "toddle",
-                "reason": rl["fixed"]
+                "reason": rl["fixed"],
+                "due_str": task.get("due_str", "")
             })
             blocked_intervals.append([s, s + dur])
             fitted_ids.append(task["id"])
@@ -215,8 +259,8 @@ def build_plan():
 
     deferred = []
     for task in flexible_tasks:
-        dur = int(task.get("duration", 40))
-        available_now = sum(max(0, s[1] - s[0]) for s in free_slots if (s[1] - s[0]) >= 20)
+        dur = int(task.get("duration", 30))
+        available_now = sum(max(0, s[1] - s[0]) for s in free_slots if (s[1] - s[0]) >= 15)
 
         if available_now < dur:
             deferred.append(task)
@@ -242,7 +286,8 @@ def build_plan():
                     "start_m": slot[0],
                     "end_m": slot[0] + dur,
                     "type": "summative" if task.get("is_summative") else "toddle",
-                    "reason": reason
+                    "reason": reason,
+                    "due_str": task.get("due_str", "")
                 })
                 slot[0] += dur + 10
                 placed_whole = True
@@ -254,7 +299,7 @@ def build_plan():
             part = 1
             for slot in free_slots:
                 avail = slot[1] - slot[0]
-                if avail >= 20 and rem > 0:
+                if avail >= 15 and rem > 0:
                     take = min(avail, rem)
                     timeline.append({
                         "id": f"{task['id']}_p{part}",
@@ -264,7 +309,8 @@ def build_plan():
                         "start_m": slot[0],
                         "end_m": slot[0] + take,
                         "type": "summative" if task.get("is_summative") else "toddle",
-                        "reason": reason
+                        "reason": reason,
+                        "due_str": task.get("due_str", "")
                     })
                     slot[0] += take + 10
                     rem -= take
