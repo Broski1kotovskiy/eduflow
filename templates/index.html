@@ -431,4 +431,379 @@
         }
 
         function toggleWeekday(idx) {
-            if (selectedDays.includes(idx))
+            if (selectedDays.includes(idx)) {
+                selectedDays = selectedDays.filter(d => d !== idx);
+            } else {
+                selectedDays.push(idx);
+            }
+            renderWeekdays();
+        }
+
+        function renderWeekdays() {
+            const t = I18N[state.lang] || I18N.ru;
+            const box = document.getElementById('weekdaysBox');
+            box.innerHTML = '';
+            t.weekdays.forEach((name, idx) => {
+                const active = selectedDays.includes(idx);
+                box.innerHTML += `<button type="button" onclick="toggleWeekday(${idx})" class="py-1.5 rounded-lg border text-xs ${active ? 'border-amber-500 bg-amber-500/20 text-amber-300 font-bold' : 'border-slate-700 bg-slate-950 text-slate-400'}">${name}</button>`;
+            });
+        }
+
+        function applyTranslations() {
+            const t = I18N[state.lang] || I18N.ru;
+            ['kk', 'ru', 'en'].forEach(code => {
+                const el = document.getElementById('lang-' + code);
+                el.className = state.lang === code ? "px-2.5 py-1 rounded-lg bg-indigo-600 text-white" : "px-2.5 py-1 rounded-lg text-slate-400 hover:text-white";
+            });
+
+            document.getElementById('todayBadge').innerText = getTodayStr();
+            document.getElementById('subTitle').innerText = t.subTitle;
+            document.getElementById('btnSettings').innerText = t.btnSettings;
+            document.getElementById('lblAddPlan').innerText = t.lblAddPlan;
+            document.getElementById('evTitle').placeholder = t.evPlaceholder;
+            document.getElementById('lblStart').innerText = t.lblStart;
+            document.getElementById('lblEnd').innerText = t.lblEnd;
+            document.getElementById('modeOnce').innerText = t.modeOnce;
+            document.getElementById('modeWeekly').innerText = t.modeWeekly;
+            document.getElementById('btnAddPlan').innerText = t.btnAddPlan;
+            document.getElementById('lblTodayBox').innerText = t.todayBoxTitle;
+            document.getElementById('taskTitle').placeholder = t.taskPlaceholder;
+            document.getElementById('lblTaskDeadline').innerText = t.lblTaskDeadline;
+            if (!document.getElementById('taskDueDateTime').value) {
+                document.getElementById('taskDueDateTime').value = getDefaultDeadlineInput();
+            }
+            document.getElementById('lblTaskDur').innerText = t.lblTaskDur;
+            document.getElementById('lblTaskTime').innerText = t.lblTaskTime;
+            document.getElementById('btnAddTask').innerText = t.btnAddTask;
+            document.getElementById('lblSchedule').innerText = t.lblSchedule;
+            document.getElementById('lblScheduleSub').innerText = t.lblScheduleSub;
+            document.getElementById('btnRefresh').innerText = t.btnRefresh;
+            document.getElementById('lblModalTitle').innerText = t.modalTitle;
+            document.getElementById('lblModalDesc').innerText = t.modalDesc;
+            document.getElementById('lblPresetDesc').innerText = t.presetDesc;
+            document.getElementById('btnPreset').innerText = t.btnPreset;
+            document.getElementById('lblEduInput').innerText = t.eduInput;
+            document.getElementById('lblToddleInput').innerText = t.toddleInput;
+            document.getElementById('lblDayStart').innerText = t.dayStart;
+            document.getElementById('lblHwStart').innerText = t.hwStart;
+            document.getElementById('lblDayEnd').innerText = t.dayEnd;
+            document.getElementById('btnCancel').innerText = t.cancel;
+            document.getElementById('btnSave').innerText = t.save;
+
+            renderWeekdays();
+            setRepeatMode(repeatMode);
+        }
+
+        function loadDefaultSchedule() {
+            const t = I18N[state.lang] || I18N.ru;
+            const lessons = [
+                { num: 1, start: "08:30", end: "09:15" },
+                { num: 2, start: "09:25", end: "10:10" },
+                { num: 3, start: "10:25", end: "11:10" },
+                { num: 4, start: "11:25", end: "12:10" },
+                { num: 5, start: "12:20", end: "13:05" },
+                { num: 6, start: "13:15", end: "14:00" }
+            ];
+            lessons.forEach((l, idx) => {
+                const title = state.lang === 'en' ? `${t.lessonWord} ${l.num}` : `${l.num} ${t.lessonWord}`;
+                state.personal_events.push({
+                    id: 'preset_' + Date.now() + '_' + idx,
+                    title: title,
+                    start: l.start,
+                    end: l.end,
+                    type: 'personal',
+                    repeat_type: 'weekly',
+                    date: getTodayStr(),
+                    days: [0, 1, 2, 3, 4]
+                });
+            });
+            saveLocal();
+            alert(t.presetSuccess);
+            refreshPlan();
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderTaskCard(task, t, isTodayPlan) {
+            const card = document.createElement('div');
+            const borderClass = isTodayPlan && !task.done
+                ? 'border-emerald-500/40'
+                : (task.days_diff < 0 && !task.done ? 'border-amber-500/40' : 'border-slate-800');
+            card.className = `p-2.5 rounded-xl bg-slate-950/60 border ${borderClass}`;
+
+            const row = document.createElement('div');
+            row.className = 'flex items-start gap-2.5';
+
+            // Надёжный чекбокс через addEventListener (работает с любыми ID)
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = !!task.done;
+            cb.className = 'mt-1 w-4 h-4 accent-emerald-500 cursor-pointer shrink-0';
+            cb.addEventListener('change', () => {
+                toggleTask(task.id);
+            });
+
+            const body = document.createElement('div');
+            body.className = 'flex-1 min-w-0';
+
+            const fittedHtml = isTodayPlan && !task.done
+                ? `<span class="inline-block bg-emerald-500/20 text-emerald-300 text-[10px] px-1.5 py-0.5 rounded font-semibold mr-1">✓ ${t.fittedTag}</span>` : '';
+            const overdueHtml = task.days_diff < 0 && !task.done
+                ? `<span class="inline-block bg-amber-500/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded font-bold mr-1">${t.overdueTag}</span>` : '';
+            const deadlineHtml = task.due_str
+                ? `<div class="text-[11px] text-slate-400 mt-0.5">⏰ ${t.deadlineLabel}${escapeHtml(task.due_str)}</div>` : '';
+            const sumHtml = task.is_summative && !task.done
+                ? `<div class="text-[11px] font-bold text-rose-400 mt-0.5">⚠️ ${t.summativeTag}</div>` : '';
+
+            body.innerHTML = `
+                <div class="text-xs leading-relaxed ${task.done ? 'line-through text-slate-500' : 'text-slate-200'}">
+                    ${fittedHtml}${overdueHtml}${escapeHtml(task.title)} <span class="text-slate-400">(${task.duration} ${t.minsUnit})</span>
+                </div>
+                ${deadlineHtml}
+                ${sumHtml}
+            `;
+
+            row.appendChild(cb);
+            row.appendChild(body);
+
+            // Выбор конкретной даты переноса (вместо просто "на завтра")
+            if (!task.done) {
+                const moveWrap = document.createElement('div');
+                moveWrap.className = 'flex flex-col items-end shrink-0 ml-1';
+                if (task.postponed && task.postponed_until) {
+                    const badge = document.createElement('span');
+                    badge.className = 'text-[10px] text-indigo-400';
+                    badge.innerText = `${t.postponedBadge}${task.postponed_until}`;
+                    moveWrap.appendChild(badge);
+                } else {
+                    const lbl = document.createElement('span');
+                    lbl.className = 'text-[9px] text-slate-500 mb-0.5';
+                    lbl.innerText = t.moveDateLabel;
+                    const dateInput = document.createElement('input');
+                    dateInput.type = 'date';
+                    dateInput.min = getTodayStr();
+                    dateInput.className = 'bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] text-slate-300 cursor-pointer w-24';
+                    dateInput.addEventListener('change', (e) => {
+                        if (e.target.value) {
+                            postponeTaskToDate(task.id, e.target.value);
+                        }
+                    });
+                    moveWrap.appendChild(lbl);
+                    moveWrap.appendChild(dateInput);
+                }
+                row.appendChild(moveWrap);
+            }
+
+            card.appendChild(row);
+            return card;
+        }
+
+        async function refreshPlan() {
+            const t = I18N[state.lang] || I18N.ru;
+            document.getElementById('eduIcal').value = state.edupage_ical;
+            document.getElementById('toddleIcal').value = state.toddle_ical;
+            document.getElementById('dayStart').value = state.day_start;
+            document.getElementById('hwStart').value = state.hw_start || '16:00';
+            document.getElementById('dayEnd').value = state.day_end;
+
+            const payload = { ...state, client_date: getTodayStr() };
+            const res = await fetch('/api/build', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            document.getElementById('freeTimeBadge').innerText = `${t.freeLabel}${data.free_mins} ${t.minsUnit}`;
+
+            const colors = {
+                edupage: 'border-blue-500 bg-blue-500/10',
+                toddle: 'border-emerald-500 bg-emerald-500/10',
+                summative: 'border-rose-500 bg-rose-500/15',
+                personal: 'border-purple-500 bg-purple-500/10'
+            };
+            const labels = {
+                edupage: t.typeEdu,
+                toddle: t.typeHw,
+                summative: t.typeSum,
+                personal: t.typePersonal
+            };
+
+            const tl = document.getElementById('timeline');
+            tl.innerHTML = data.timeline.length ? '' : `<div class="text-slate-500 text-sm py-8 text-center border border-dashed border-slate-800 rounded-xl">${t.emptyTimeline}</div>`;
+            
+            data.timeline.forEach(item => {
+                const delBtn = item.type === 'personal'
+                    ? `<button onclick="deleteEvent('${item.id}')" class="text-xs text-slate-500 hover:text-red-400">${t.delBtn}</button>` 
+                    : '';
+                const reasonBadge = item.reason
+                    ? `<span class="ml-2 text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">${item.reason}</span>`
+                    : '';
+                const dueNote = item.due_str
+                    ? `<div class="text-[11px] text-slate-400 mt-1">⏰ ${t.deadlineLabel}${escapeHtml(item.due_str)}</div>`
+                    : '';
+                tl.innerHTML += `
+                    <div class="p-4 rounded-xl border-l-4 flex justify-between items-center ${colors[item.type] || 'border-slate-500 bg-slate-800'}">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-300 mb-1">${item.start} — ${item.end} &nbsp;•&nbsp; ${labels[item.type] || ''}${reasonBadge}</div>
+                            <div class="font-medium text-sm md:text-base">${escapeHtml(item.title)}</div>
+                            ${dueNote}
+                        </div>
+                        ${delBtn}
+                    </div>`;
+            });
+
+            // Распределяем задачи по окнам: Прошло / Сегодня / На будущее / Выполнено
+            const fittedSet = new Set(data.fitted_ids || []);
+            const pastTasks = [];
+            const todayTasks = [];
+            const futureTasks = [];
+            const doneTasks = [];
+
+            data.tasks.forEach(task => {
+                if (task.done) {
+                    doneTasks.push(task);
+                } else if (fittedSet.has(task.id)) {
+                    todayTasks.push(task);
+                } else if (task.days_diff < 0) {
+                    pastTasks.push(task);
+                } else {
+                    futureTasks.push(task);
+                }
+            });
+
+            // 1. Окно "Прошло"
+            const pastWrap = document.getElementById('pastDrawerWrap');
+            const pastEl = document.getElementById('pastTasksList');
+            pastEl.innerHTML = '';
+            if (pastTasks.length > 0) {
+                pastWrap.classList.remove('hidden');
+                document.getElementById('pastTitle').innerText = `${t.pastBoxTitle} (${pastTasks.length})`;
+                pastTasks.forEach(task => pastEl.appendChild(renderTaskCard(task, t, false)));
+            } else {
+                pastWrap.classList.add('hidden');
+            }
+
+            // 2. Окно "Сегодня"
+            const todayEl = document.getElementById('todayTasksList');
+            todayEl.innerHTML = '';
+            document.getElementById('todayCountBadge').innerText = todayTasks.length;
+            if (todayTasks.length > 0) {
+                todayTasks.forEach(task => todayEl.appendChild(renderTaskCard(task, t, true)));
+            } else {
+                todayEl.innerHTML = `<p class="text-slate-500 text-xs">${t.noTodayTasks}</p>`;
+            }
+
+            // 3. Окно "На будущее"
+            const futureWrap = document.getElementById('futureDrawerWrap');
+            const futureEl = document.getElementById('futureTasksList');
+            futureEl.innerHTML = '';
+            if (futureTasks.length > 0) {
+                futureWrap.classList.remove('hidden');
+                document.getElementById('futureTitle').innerText = `${t.futureBoxTitle} (${futureTasks.length})`;
+                futureTasks.forEach(task => futureEl.appendChild(renderTaskCard(task, t, false)));
+            } else {
+                futureWrap.classList.add('hidden');
+            }
+
+            // 4. Окно "Выполнено"
+            const doneWrap = document.getElementById('doneDrawerWrap');
+            const doneEl = document.getElementById('doneTasksList');
+            doneEl.innerHTML = '';
+            if (doneTasks.length > 0) {
+                doneWrap.classList.remove('hidden');
+                document.getElementById('doneTitle').innerText = `${t.doneBoxTitle} (${doneTasks.length})`;
+                doneTasks.forEach(task => doneEl.appendChild(renderTaskCard(task, t, false)));
+            } else {
+                doneWrap.classList.add('hidden');
+            }
+        }
+
+        function saveSettings() {
+            state.edupage_ical = document.getElementById('eduIcal').value.trim();
+            state.toddle_ical = document.getElementById('toddleIcal').value.trim();
+            state.day_start = document.getElementById('dayStart').value;
+            state.hw_start = document.getElementById('hwStart').value;
+            state.day_end = document.getElementById('dayEnd').value;
+            saveLocal();
+            document.getElementById('settingsModal').classList.add('hidden');
+            refreshPlan();
+        }
+
+        function addEvent() {
+            const title = document.getElementById('evTitle').value.trim();
+            if (!title) return;
+            state.personal_events.push({
+                id: 'ev_' + Date.now(),
+                title: title,
+                start: document.getElementById('evStart').value,
+                end: document.getElementById('evEnd').value,
+                type: 'personal',
+                repeat_type: repeatMode,
+                date: getTodayStr(),
+                days: [...selectedDays]
+            });
+            document.getElementById('evTitle').value = '';
+            saveLocal();
+            refreshPlan();
+        }
+
+        function deleteEvent(id) {
+            state.personal_events = state.personal_events.filter(e => e.id !== id);
+            saveLocal();
+            refreshPlan();
+        }
+
+        function addManualTask() {
+            const title = document.getElementById('taskTitle').value.trim();
+            if (!title) return;
+            const low = title.toLowerCase();
+            const isMediaArt = low.includes('media art') || low.includes('mediaart') || low.includes('медиа арт') || low.includes('медиаарт');
+            const dur = isMediaArt ? 45 : (parseInt(document.getElementById('taskDur').value) || 30);
+            const fixedTime = document.getElementById('taskFixedTime').value;
+            const dueDateTime = document.getElementById('taskDueDateTime').value || getDefaultDeadlineInput();
+
+            state.manual_tasks.push({
+                id: 'task_' + Date.now(),
+                subject: 'ДЗ',
+                title: title,
+                duration: dur,
+                fixed_time: fixedTime || null,
+                due_datetime: dueDateTime,
+                priority: 'Средний',
+                created_date: getTodayStr()
+            });
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskFixedTime').value = '';
+            document.getElementById('taskDur').value = 30;
+            saveLocal();
+            refreshPlan();
+        }
+
+        function toggleTask(id) {
+            if (state.completed_ids.includes(id)) {
+                state.completed_ids = state.completed_ids.filter(x => x !== id);
+            } else {
+                state.completed_ids.push(id);
+            }
+            saveLocal();
+            refreshPlan();
+        }
+
+        function postponeTaskToDate(id, targetDateStr) {
+            state.postponed_map[id] = targetDateStr;
+            saveLocal();
+            refreshPlan();
+        }
+
+        applyTranslations();
+        refreshPlan();
+    </script>
+</body>
+</html>
