@@ -1,9 +1,13 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 import requests
 from icalendar import Calendar
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
+
+SUMMATIVE_KEYWORDS = [
+    "сор", "соч", "бжб", "тжб", "summative", "test", "exam", "quiz", "контрольная", "бақылау"
+]
 
 def time_to_mins(t_str):
     h, m = map(int, t_str.split(":"))
@@ -14,18 +18,21 @@ def mins_to_time(mins):
     m = mins % 60
     return f"{h:02d}:{m:02d}"
 
-def fetch_edupage_lessons(ical_url):
+def is_summative_task(title):
+    low = title.lower()
+    return any(k in low for k in SUMMATIVE_KEYWORDS)
+
+def fetch_edupage_lessons(ical_url, target_date):
     lessons = []
     if not ical_url:
         return lessons
-    today = date.today()
     try:
         resp = requests.get(ical_url, timeout=10)
         cal = Calendar.from_ical(resp.content)
         for component in cal.walk("VEVENT"):
             dtstart = component.get("dtstart").dt
             dtend = component.get("dtend").dt
-            if hasattr(dtstart, "date") and dtstart.date() == today:
+            if hasattr(dtstart, "date") and dtstart.date() == target_date:
                 lessons.append({
                     "id": f"edu_{dtstart.strftime('%H%M')}",
                     "title": str(component.get("summary")),
@@ -37,29 +44,42 @@ def fetch_edupage_lessons(ical_url):
         pass
     return lessons
 
-def fetch_toddle_homework(ical_url, completed_ids):
+def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
     tasks = []
     if not ical_url:
         return tasks
-    today = date.today()
+    target_str = target_date.isoformat()
     try:
         resp = requests.get(ical_url, timeout=10)
         cal = Calendar.from_ical(resp.content)
         for component in cal.walk("VEVENT"):
             dtstart = component.get("dtstart").dt
             due_date = dtstart.date() if hasattr(dtstart, "date") else dtstart
-            days_left = (due_date - today).days
-            if 0 <= days_left <= 3:
+            diff = (due_date - target_date).days
+            # Берем на 3 дня вперед (0..3) и просроченные до 4 дней назад (-4..-1)
+            if -4 <= diff <= 3:
                 uid = str(component.get("uid"))
+                done = uid in completed_ids
+                # Если просрочено и уже выполнено — не показываем
+                if diff < 0 and done:
+                    continue
                 summary = str(component.get("summary"))
-                prio = "Высокий" if days_left <= 1 else "Средний"
+                summative = is_summative_task(summary)
+                postponed_until = postponed_map.get(uid, "")
+                is_postponed_today = postponed_until > target_str
+
+                prio = "Высокий" if (summative or diff <= 1) else "Средний"
                 tasks.append({
                     "id": uid,
                     "subject": "Toddle",
-                    "title": f"{summary} (до {due_date.strftime('%d.%m')})",
-                    "duration": 45,
+                    "title": summary,
+                    "due_str": due_date.strftime("%d.%m"),
+                    "days_diff": diff,
+                    "duration": 60 if summative else 45,
                     "priority": prio,
-                    "done": uid in completed_ids
+                    "is_summative": summative,
+                    "done": done,
+                    "postponed": is_postponed_today
                 })
     except Exception:
         pass
@@ -72,13 +92,27 @@ def index():
 @app.route("/api/build", methods=["POST"])
 def build_plan():
     data = request.json or {}
+    today_str = data.get("client_date") or date.today().isoformat()
+    target_date = date.fromisoformat(today_str)
+    weekday_idx = target_date.weekday()  # 0 = Пн, 6 = Вс
+
     day_start = time_to_mins(data.get("day_start", "08:00"))
     day_end = time_to_mins(data.get("day_end", "22:30"))
     completed_ids = data.get("completed_ids", [])
+    postponed_map = data.get("postponed_map", {})
 
-    edupage_events = fetch_edupage_lessons(data.get("edupage_ical", ""))
-    all_fixed = edupage_events + data.get("personal_events", [])
+    # 1. Фиксированные события: EduPage + личные (одноразовые на сегодня или повторяющиеся по дню недели)
+    edupage_events = fetch_edupage_lessons(data.get("edupage_ical", ""), target_date)
+    personal_today = []
+    for ev in data.get("personal_events", []):
+        if ev.get("repeat_type") == "weekly":
+            if weekday_idx in ev.get("days", []):
+                personal_today.append(ev)
+        else:
+            if ev.get("date") == today_str:
+                personal_today.append(ev)
 
+    all_fixed = edupage_events + personal_today
     events = []
     for ev in all_fixed:
         s, e = time_to_mins(ev["start"]), time_to_mins(ev["end"])
@@ -86,6 +120,7 @@ def build_plan():
             events.append({**ev, "start_m": s, "end_m": e})
     events.sort(key=lambda x: x["start_m"])
 
+    # 2. Свободные окна
     free_slots = []
     curr = day_start
     for ev in events:
@@ -95,12 +130,30 @@ def build_plan():
     if curr < day_end:
         free_slots.append([curr, day_end])
 
-    toddle_tasks = fetch_toddle_homework(data.get("toddle_ical", ""), completed_ids)
-    all_tasks = toddle_tasks + data.get("manual_tasks", [])
+    # 3. Задачи: Toddle + ручные (учитываем просроченные до 4 дней)
+    toddle_tasks = fetch_toddle_homework(
+        data.get("toddle_ical", ""), target_date, completed_ids, postponed_map
+    )
+    manual_today = []
+    for t in data.get("manual_tasks", []):
+        created = date.fromisoformat(t.get("created_date", today_str))
+        diff = (created - target_date).days
+        done = t["id"] in completed_ids
+        if diff < -4 or (diff < 0 and done):
+            continue
+        postponed_until = postponed_map.get(t["id"], "")
+        manual_today.append({
+            **t,
+            "days_diff": diff,
+            "is_summative": is_summative_task(t["title"]),
+            "done": done,
+            "postponed": postponed_until > today_str
+        })
 
+    all_tasks = toddle_tasks + manual_today
     prio_weight = {"Высокий": 1, "Средний": 2, "Низкий": 3}
-    pending = [t for t in all_tasks if not t.get("done")]
-    pending.sort(key=lambda x: prio_weight.get(x.get("priority", "Средний"), 2))
+    pending = [t for t in all_tasks if not t.get("done") and not t.get("postponed")]
+    pending.sort(key=lambda x: (0 if x.get("is_summative") else 1, x.get("days_diff", 0), prio_weight.get(x.get("priority", "Средний"), 2)))
 
     timeline = list(events)
     overflow = []
@@ -117,7 +170,7 @@ def build_plan():
                     "end": mins_to_time(slot[0] + dur),
                     "start_m": slot[0],
                     "end_m": slot[0] + dur,
-                    "type": "toddle"
+                    "type": "summative" if task.get("is_summative") else "toddle"
                 })
                 slot[0] += dur + 10
                 placed = True
