@@ -84,10 +84,8 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
     return tasks
 
 def task_importance_score(task):
-    """Чем меньше число — тем важнее задача для сегодняшнего дня."""
     is_sum = 0 if task.get("is_summative") else 1
     diff = task.get("days_diff", 2)
-    # Просроченные (-4..-1) и на завтра (0..1) идут первыми
     urgency = diff if diff >= 0 else -1
     prio_map = {"Высокий": 1, "Средний": 2, "Низкий": 3}
     prio = prio_map.get(task.get("priority", "Средний"), 2)
@@ -103,6 +101,32 @@ def build_plan():
     today_str = data.get("client_date") or date.today().isoformat()
     target_date = date.fromisoformat(today_str)
     weekday_idx = target_date.weekday()
+    lang = data.get("lang", "ru")
+
+    reason_labels = {
+        "ru": {
+            "fixed": "Точное время",
+            "summative": "Важно: СОР/СОЧ",
+            "overdue": "Долг",
+            "urgent": "Срочно: на завтра",
+            "fits": "Успеваешь сегодня"
+        },
+        "kk": {
+            "fixed": "Нақты уақыт",
+            "summative": "Маңызды: БЖБ/ТЖБ",
+            "overdue": "Қарыз",
+            "urgent": "Шұғыл: ертеңге",
+            "fits": "Бүгін үлгересің"
+        },
+        "en": {
+            "fixed": "Fixed time",
+            "summative": "Important: Summative",
+            "overdue": "Overdue",
+            "urgent": "Urgent: due soon",
+            "fits": "Fits today"
+        }
+    }
+    rl = reason_labels.get(lang, reason_labels["ru"])
 
     day_start = time_to_mins(data.get("day_start", "08:00"))
     day_end = time_to_mins(data.get("day_end", "22:30"))
@@ -110,7 +134,6 @@ def build_plan():
     completed_ids = data.get("completed_ids", [])
     postponed_map = data.get("postponed_map", {})
 
-    # 1. Фиксированные события (уроки + личные планы)
     edupage_events = fetch_edupage_lessons(data.get("edupage_ical", ""), target_date)
     personal_today = []
     for ev in data.get("personal_events", []):
@@ -129,7 +152,6 @@ def build_plan():
             events.append({**ev, "start_m": s, "end_m": e})
     events.sort(key=lambda x: x["start_m"])
 
-    # 2. Собираем все задачи
     toddle_tasks = fetch_toddle_homework(
         data.get("toddle_ical", ""), target_date, completed_ids, postponed_map
     )
@@ -156,7 +178,6 @@ def build_plan():
     timeline = list(events)
     blocked_intervals = [[ev["start_m"], ev["end_m"]] for ev in events]
 
-    # Сначала ставим задачи с жёстким временем пользователя
     flexible_tasks = []
     fitted_ids = []
     for task in pending:
@@ -171,14 +192,13 @@ def build_plan():
                 "start_m": s,
                 "end_m": s + dur,
                 "type": "summative" if task.get("is_summative") else "toddle",
-                "reason": "Точное время / Fixed time"
+                "reason": rl["fixed"]
             })
             blocked_intervals.append([s, s + dur])
             fitted_ids.append(task["id"])
         else:
             flexible_tasks.append(task)
 
-    # 3. Вычисляем точные свободные окна для учёбы (с hw_start до day_end)
     blocked_intervals.sort(key=lambda x: x[0])
     free_slots = []
     curr = max(day_start, hw_start)
@@ -193,28 +213,24 @@ def build_plan():
 
     total_free_mins = sum(max(0, s[1] - s[0]) for s in free_slots)
 
-    # 4. Умный отбор: берём только самые важные задачи, которые реально успеть сегодня
     deferred = []
     for task in flexible_tasks:
         dur = int(task.get("duration", 40))
         available_now = sum(max(0, s[1] - s[0]) for s in free_slots if (s[1] - s[0]) >= 20)
 
-        # Если оставшегося времени не хватает на эту задачу — не впихиваем её насильно
         if available_now < dur:
             deferred.append(task)
             continue
 
-        # Причина выбора для подсказки в карточке
         if task.get("is_summative"):
-            reason = "Важно: СОР/СОЧ / Summative"
+            reason = rl["summative"]
         elif task.get("days_diff", 1) < 0:
-            reason = "Долг / Overdue"
+            reason = rl["overdue"]
         elif task.get("days_diff", 1) <= 1:
-            reason = "Срочно: на завтра / Due soon"
+            reason = rl["urgent"]
         else:
-            reason = "Успеваешь сегодня / Fits today"
+            reason = rl["fits"]
 
-        # Пробуем поставить целиком в одно окно
         placed_whole = False
         for slot in free_slots:
             if slot[1] - slot[0] >= dur:
@@ -228,12 +244,11 @@ def build_plan():
                     "type": "summative" if task.get("is_summative") else "toddle",
                     "reason": reason
                 })
-                slot[0] += dur + 10  # 10 минут перерыв после задачи
+                slot[0] += dur + 10
                 placed_whole = True
                 fitted_ids.append(task["id"])
                 break
 
-        # Если целого окна нет, но суммарно время есть — разбиваем на 2 части по окнам (минимум по 20 мин)
         if not placed_whole:
             rem = dur
             part = 1
@@ -243,7 +258,7 @@ def build_plan():
                     take = min(avail, rem)
                     timeline.append({
                         "id": f"{task['id']}_p{part}",
-                        "title": f"{task['subject']}: {task['title']} (часть {part})",
+                        "title": f"{task['subject']}: {task['title']} ({part})",
                         "start": mins_to_time(slot[0]),
                         "end": mins_to_time(slot[0] + take),
                         "start_m": slot[0],
