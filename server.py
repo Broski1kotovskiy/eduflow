@@ -1,4 +1,5 @@
-from datetime import date, datetime, time
+from datetime import date, datetime
+import re
 import requests
 from icalendar import Calendar
 from flask import Flask, render_template, request, jsonify
@@ -14,6 +15,16 @@ MEDIA_ART_KEYWORDS = [
 ]
 
 RRULE_DAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+
+def clean_ical_text(raw):
+    """Убирает сырые \\t, \\n, \\, и лишние пробелы из строк Toddle и EduPage."""
+    if not raw:
+        return ""
+    text = str(raw)
+    text = text.replace("\\t", " ").replace("\t", " ")
+    text = text.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";")
+    text = re.sub(r"[ ]{2,}", " ", text)
+    return text.strip()
 
 def time_to_mins(t_str):
     h, m = map(int, t_str.split(":"))
@@ -57,7 +68,6 @@ def fetch_edupage_lessons(ical_url, target_date):
             dtstart = dtstart_prop.dt
             dtend = dtend_prop.dt if dtend_prop else None
 
-            # Пропускаем события на весь день без времени (обычно праздники или ДЗ)
             if not isinstance(dtstart, datetime):
                 continue
 
@@ -94,9 +104,9 @@ def fetch_edupage_lessons(ical_url, target_date):
                 else:
                     end_str = mins_to_time(time_to_mins(start_str) + 45)
 
-                summary = str(component.get("summary") or "Урок")
-                location = str(component.get("location") or "").strip()
-                desc = str(component.get("description") or "").strip()
+                summary = clean_ical_text(component.get("summary") or "Урок")
+                location = clean_ical_text(component.get("location") or "")
+                desc = clean_ical_text(component.get("description") or "")
                 full_title = f"{summary} ({location})" if location else summary
 
                 lessons.append({
@@ -141,8 +151,8 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
                 done = uid in completed_ids
                 if diff < 0 and done:
                     continue
-                summary = str(component.get("summary") or "Задание")
-                desc = str(component.get("description") or "").strip()
+                summary = clean_ical_text(component.get("summary") or "Задание")
+                desc = clean_ical_text(component.get("description") or "")
                 summative = is_summative_task(summary)
                 postponed_until = postponed_map.get(uid, "")
                 is_postponed_today = postponed_until > target_str
