@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 import requests
 from icalendar import Calendar
 from flask import Flask, render_template, request, jsonify
@@ -12,6 +12,8 @@ SUMMATIVE_KEYWORDS = [
 MEDIA_ART_KEYWORDS = [
     "media art", "mediaart", "медиа арт", "медиаарт", "media-art"
 ]
+
+RRULE_DAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
 
 def time_to_mins(t_str):
     h, m = map(int, t_str.split(":"))
@@ -39,35 +41,91 @@ def get_task_duration(title, summative=False, custom_dur=None):
 def fetch_edupage_lessons(ical_url, target_date):
     lessons = []
     if not ical_url:
-        return lessons
+        return lessons, None
     try:
-        resp = requests.get(ical_url, timeout=10)
+        headers = {"User-Agent": "Mozilla/5.0"}
+        resp = requests.get(ical_url, headers=headers, timeout=12)
+        resp.raise_for_status()
         cal = Calendar.from_ical(resp.content)
+        target_wd = target_date.weekday()
+
         for component in cal.walk("VEVENT"):
-            dtstart = component.get("dtstart").dt
-            dtend = component.get("dtend").dt
-            if hasattr(dtstart, "date") and dtstart.date() == target_date:
+            dtstart_prop = component.get("dtstart")
+            dtend_prop = component.get("dtend")
+            if not dtstart_prop:
+                continue
+            dtstart = dtstart_prop.dt
+            dtend = dtend_prop.dt if dtend_prop else None
+
+            # Пропускаем события на весь день без времени (обычно праздники или ДЗ)
+            if not isinstance(dtstart, datetime):
+                continue
+
+            matched_today = False
+            if dtstart.date() == target_date:
+                matched_today = True
+            else:
+                rrule = component.get("rrule")
+                if rrule and dtstart.date() <= target_date:
+                    until_list = rrule.get("UNTIL")
+                    in_range = True
+                    if until_list:
+                        u_val = until_list[0]
+                        u_date = u_val.date() if isinstance(u_val, datetime) else u_val
+                        if target_date > u_date:
+                            in_range = False
+
+                    if in_range:
+                        byday = rrule.get("BYDAY")
+                        freq = rrule.get("FREQ", [""])[0]
+                        if byday:
+                            allowed_days = [RRULE_DAYS[d[-2:]] for d in byday if d[-2:] in RRULE_DAYS]
+                            if target_wd in allowed_days:
+                                matched_today = True
+                        elif freq == "WEEKLY" and dtstart.weekday() == target_wd:
+                            matched_today = True
+                        elif freq == "DAILY":
+                            matched_today = True
+
+            if matched_today:
+                start_str = dtstart.strftime("%H:%M")
+                if isinstance(dtend, datetime):
+                    end_str = dtend.strftime("%H:%M")
+                else:
+                    end_str = mins_to_time(time_to_mins(start_str) + 45)
+
+                summary = str(component.get("summary") or "Урок")
+                location = str(component.get("location") or "").strip()
+                desc = str(component.get("description") or "").strip()
+                full_title = f"{summary} ({location})" if location else summary
+
                 lessons.append({
-                    "id": f"edu_{dtstart.strftime('%H%M')}",
-                    "title": str(component.get("summary")),
-                    "start": dtstart.strftime("%H:%M"),
-                    "end": dtend.strftime("%H:%M"),
+                    "id": f"edu_{dtstart.strftime('%H%M')}_{abs(hash(summary)) % 10000}",
+                    "title": full_title,
+                    "description": desc,
+                    "start": start_str,
+                    "end": end_str,
                     "type": "edupage"
                 })
-    except Exception:
-        pass
-    return lessons
+        return lessons, "ok"
+    except Exception as exc:
+        return [], str(exc)
 
 def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
     tasks = []
     if not ical_url:
-        return tasks
+        return tasks, None
     target_str = target_date.isoformat()
     try:
-        resp = requests.get(ical_url, timeout=10)
+        headers = {"User-Agent": "Mozilla/5.0"}
+        resp = requests.get(ical_url, headers=headers, timeout=12)
+        resp.raise_for_status()
         cal = Calendar.from_ical(resp.content)
         for component in cal.walk("VEVENT"):
-            dtstart = component.get("dtstart").dt
+            dtstart_prop = component.get("dtstart")
+            if not dtstart_prop:
+                continue
+            dtstart = dtstart_prop.dt
             if isinstance(dtstart, datetime):
                 due_date = dtstart.date()
                 due_str = dtstart.strftime("%d.%m %H:%M")
@@ -83,7 +141,8 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
                 done = uid in completed_ids
                 if diff < 0 and done:
                     continue
-                summary = str(component.get("summary"))
+                summary = str(component.get("summary") or "Задание")
+                desc = str(component.get("description") or "").strip()
                 summative = is_summative_task(summary)
                 postponed_until = postponed_map.get(uid, "")
                 is_postponed_today = postponed_until > target_str
@@ -93,6 +152,7 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
                     "id": uid,
                     "subject": "Toddle",
                     "title": summary,
+                    "description": desc,
                     "due_str": due_str,
                     "due_sort": due_sort,
                     "days_diff": diff,
@@ -103,9 +163,9 @@ def fetch_toddle_homework(ical_url, target_date, completed_ids, postponed_map):
                     "postponed": is_postponed_today,
                     "postponed_until": postponed_until
                 })
-    except Exception:
-        pass
-    return tasks
+        return tasks, "ok"
+    except Exception as exc:
+        return [], str(exc)
 
 def task_importance_score(task):
     is_sum = 0 if task.get("is_summative") else 1
@@ -159,7 +219,7 @@ def build_plan():
     completed_ids = data.get("completed_ids", [])
     postponed_map = data.get("postponed_map", {})
 
-    edupage_events = fetch_edupage_lessons(data.get("edupage_ical", ""), target_date)
+    edupage_events, edu_status = fetch_edupage_lessons(data.get("edupage_ical", ""), target_date)
     personal_today = []
     for ev in data.get("personal_events", []):
         if ev.get("repeat_type") == "weekly":
@@ -177,7 +237,7 @@ def build_plan():
             events.append({**ev, "start_m": s, "end_m": e})
     events.sort(key=lambda x: x["start_m"])
 
-    toddle_tasks = fetch_toddle_homework(
+    toddle_tasks, toddle_status = fetch_toddle_homework(
         data.get("toddle_ical", ""), target_date, completed_ids, postponed_map
     )
 
@@ -204,6 +264,7 @@ def build_plan():
 
         manual_today.append({
             **t,
+            "description": t.get("description", ""),
             "due_str": due_str,
             "due_sort": due_sort,
             "days_diff": diff,
@@ -229,7 +290,9 @@ def build_plan():
             dur = int(task.get("duration", 30))
             timeline.append({
                 "id": task["id"],
+                "task_id": task["id"],
                 "title": f"{task['subject']}: {task['title']}",
+                "description": task.get("description", ""),
                 "start": mins_to_time(s),
                 "end": mins_to_time(s + dur),
                 "start_m": s,
@@ -280,7 +343,9 @@ def build_plan():
             if slot[1] - slot[0] >= dur:
                 timeline.append({
                     "id": task["id"],
+                    "task_id": task["id"],
                     "title": f"{task['subject']}: {task['title']}",
+                    "description": task.get("description", ""),
                     "start": mins_to_time(slot[0]),
                     "end": mins_to_time(slot[0] + dur),
                     "start_m": slot[0],
@@ -303,7 +368,9 @@ def build_plan():
                     take = min(avail, rem)
                     timeline.append({
                         "id": f"{task['id']}_p{part}",
+                        "task_id": task["id"],
                         "title": f"{task['subject']}: {task['title']} ({part})",
+                        "description": task.get("description", ""),
                         "start": mins_to_time(slot[0]),
                         "end": mins_to_time(slot[0] + take),
                         "start_m": slot[0],
@@ -323,7 +390,10 @@ def build_plan():
         "tasks": all_tasks,
         "overflow": deferred,
         "free_mins": total_free_mins,
-        "fitted_ids": fitted_ids
+        "fitted_ids": fitted_ids,
+        "edu_count": len(edupage_events),
+        "edu_status": edu_status,
+        "toddle_status": toddle_status
     })
 
 if __name__ == "__main__":
